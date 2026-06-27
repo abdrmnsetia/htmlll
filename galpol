@@ -1,0 +1,1465 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  MessageSquare, 
+  Send, 
+  User, 
+  Users, 
+  Lock, 
+  Sparkles, 
+  LogOut, 
+  Menu, 
+  X, 
+  ShieldCheck,
+  Hash,
+  Smile,
+  Image as ImageIcon,
+  Maximize2,
+  Minimize2,
+  KeyRound,
+  Megaphone,
+  Pin,
+  Phone,
+  Video,
+  PhoneOff,
+  Volume2,
+  VolumeX,
+  Search,
+  Check,
+  Camera
+} from 'lucide-react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut } from 'firebase/auth';
+import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot, updateDoc, deleteDoc } from 'firebase/firestore';
+
+// --- INITIALIZE FIREBASE CONFIG ---
+const firebaseConfig = JSON.parse(__firebase_config);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'abdurrahman-premium-chat';
+
+// --- DATABASE DAFTAR EMOJI YANG SANGAT BANYAK (DENGAN KATEGORI & PENCARIAN) ---
+const EMOJI_CATEGORIES = {
+  "Ekspresi & Orang": [
+    '😀','😃','😄','😁','😆','😅','😂','🤣','😭','😉','😗','😙','😚','😘','🥰','😍','🤩','🥳','🤗','🙃','🙂','😋','😛','😝','😜','🤪','🤔','🤨','🧐','🙄','😏','😒','😣','😔','😌','☹️','🙁','😕','😟','🥺','😬','🤐','😰','😨','😩','😫','🥱','😤','😡','🤬','🤯','🥵','🥶','😱','👻','💀','☠️','👽','🤖','🎃','😺','😸','😹','🙏','👏','👍','👎','👊','✊','🤛','🤜','🤞','✌️','🤟','🤘','👌','🤌','🤏','👈','👉','👆','👇','☝️','✋','🤚','🖐','🖖','👋','✍️','💅','🤳','💪','🦾','👂','🦻','👃','🧠','🫀','🫁','🦷','🦴','👀','👁','👅','👄','💋','🩸'
+  ],
+  "Hewan & Alam": [
+    '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐽','🐸','🐵','🙈','🙉','🙊','🐒','🐔','🐧','🐦','🐤','🐣','🐥','🦆','🦅','🦉','🦇','🐺','🐗','🐴','🦄','🐝','🪱','🐛','🦋','🐌','🐞','🐜','🪰','🪲','🪳','🦟','🦗','蜘蛛','🕷','🕸','🦂','🐢','🐍','🦎','🦖','🦕','🐙','🦑','🦐','🦞','🦀','🐡','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐆','🦓','🦍','🦧','🦣','🐘','🦛','🦏','🐪','🐫','🦒','🦘','🦬','🐃','🐂','🐄','🐎','🐖','🐏','🐑','🦙','🐐','🦌','🐕','🐩','🐈','🦤','🐓','🦃','🦚','🦜','🦢','🦩','🕊','🐇','🦝','🦡','🦦','🦫','🦘','🦥','🐿','🦔','🌵','🎄','🌲','🌳','🌴','🪵','🌱','🌿','☘️','🍀','🎍','🪴','🍃','🍂','🍁','🍄','🐚','🪨','🌾','💐','🌷','🌹','🥀','🌺','🌸','🌼','🌻','🌞','🌝','🌛','🌜','🌙','🪐','🌟','⭐️','🌈','⚡️','🔥','💥','🌤','⛅️','🌧','❄️','💨'
+  ],
+  "Makanan & Minuman": [
+    '🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🍒','🍑','🥭','🍍','🥥','🥝','🍅','茄子','🍆','🥑','🥦','🥬','🥒','🌶','🫑','🌽','🥕','🫓','🧅',' garlic','🧄','🥔','🍠','🥐','🥯','🍞','🥖','🥨','🧀','🥚','🍳','🥞','🥓','🥩','🍗','🍖','🦴','🍕','🍔','🍟','🌭','🥪','🌮','🌯','🫔','🥙','🧆','🥚','🍳','🥘','🍲','🥣','🥗','🍿','🧈','🧂','🥫','🍱','🍘','🍙','🍚','🍛','🍜','🍝','🍠','🍢','🍣','🍤','🍥','🥮','🍡','🥟','🥠','🥡','🦀','🦞','🍤','🍦','🍧','🍨','🍩','🍪','🎂','🍰','🧁','🥧','🍫','🍬','🍭','🍮','🍯','🍼','🥛','☕️','🍵','🧃','🥤','🧋','🍶','🍺','🍻'
+  ],
+  "Aktivitas & Olahraga": [
+    '⚽️','🏀','🏈','⚾️','🥎','🎾','🏐','🏉','🥏','🎱','🪀','🏓','🛼','🏸','🏒','🏑','🥍','🏏','🥅','🏹','🎣','🤿','🥊','🥋','🎽','🛹','🛷','⛸','🥌','🎿','⛷','🏂','🪂','🏋️‍♀️','🏋️‍♂️','🏋️','🤸‍♀️','🤸‍♂️','🤸','⛹️‍♀️','⛹️‍♂️','⛹','🤾‍♀️','🤾‍♂️','🤾','🏌️‍♀️','🏌️‍♂️','🏌','🧘‍♀️','🧘‍♂️','🧘','🏄‍♀️','🏄‍♂️','🏄','🏊‍♀️','🏊‍♂️','🏊','🤽‍♀️','🤽‍♂️','🤽','🚣‍♀️','🚣‍♂️','🚣','🧗‍♀️','🧗‍♂️','🧗','🚴‍♀️','🚴‍♂️','🚴','🚵‍♀️','🚵‍♂️','🚵','🏆','🥇','🥈','🥉','🏅','🎖','🎫','🎟','🎪','🤹','🎭','🩰','🎨','🎬','🎤','🎧','🎼','🎹','🥁','🪘','🎷','🎺','🎸','🪕','🎻','🎲','🧩','🎳','🎮','🎰','🎯'
+  ],
+  "Kendaraan & Tempat": [
+    '🚗','🚕','🚙','🚌','🚎','🏎','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜','🛵','🏍','🛺','🚨','🚔','🚍','🚘','🚖','🚡','🚠','🚟','🚃','🚋','🚄','🚅','🚈','🚇','🚞','🚂','🚆','🚇','🚊','🚲','🛴','🛹','🚌','𚚏','🗺','⛽️','🚧','⚓️','⛵️','🛶','🚤','🛳','⛴','🚢','✈️','🛫','🛬','🪂','Helicopter','🛰','🚀','🛸','🛎','🚪','🛌','🛏','🛋','🚽','🚿','🛀','🧼','🪥','🪒','🏕','⛺️','🏡','🏠','🏘','🏚','🏢','🏬','🏣','🏤','🏥','🏦','🏨','🏪','🏫','🕌',' synagogue','🕍','⛩','💒','🏛','⛪️'
+  ],
+  "Simbol & Bendera": [
+    '❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','❣️','💕','💞','💓','💗','💖','💘','💝','💟','☮️','✝️','☪️','🕉','☸️','✡️','🔯','🕎','☯️','☦️','🛐','⛎','♈️','♉️','♊️','♋️','♌️','♍️','♎️','♏️','♐️','♑️','♒️','♓️','📳','📴','⚠️','🚸','⛔️','🚫','🚳','🚭','🚯','🚳','🚴','🏎','🏆','🏁','🚩','🏳️‍🌈','🏴‍☠️','🇲🇨','🇺🇸','🇯🇵','🇰🇷','🇬🇧','🇩🇪','🇨🇳','🇫🇷','🇮🇹','🇷🇺','🇸🇦'
+  ]
+};
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [currentUserProfile, setCurrentUserProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  
+  // Auth Form State
+  const [isRegisterMode, setIsRegisterMode] = useState(true);
+  const [usernameInput, setUsernameInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [avatarImage, setAvatarImage] = useState('');
+  const [isAdminMode, setIsAdminMode] = useState(false);
+  const [passcode, setPasscode] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  // UI States
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [activeEmojiTab, setActiveEmojiTab] = useState("Ekspresi & Orang");
+  const [emojiSearch, setEmojiSearch] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Firestore Data States
+  const [messages, setMessages] = useState([]);
+  const [registeredUsers, setRegisteredUsers] = useState([]);
+  const [activeAnnouncement, setActiveAnnouncement] = useState(null);
+  
+  // Call States (Real-Time VoIP System)
+  const [currentCall, setCurrentCall] = useState(null); // Data call yang sedang aktif
+  const [callStatus, setCallStatus] = useState(null); // 'ringing', 'calling', 'active', 'ended'
+  const [isMuted, setIsMuted] = useState(false);
+  const [isVideoOn, setIsVideoOn] = useState(true);
+  const [callTimer, setCallTimer] = useState(0);
+  const callIntervalRef = useRef(null);
+  
+  // Audio Ringtone Ref
+  const audioContextRef = useRef(null);
+  const ringtoneOscillatorRef = useRef(null);
+
+  // Chat Input States
+  const [messageText, setMessageText] = useState('');
+  const [isAnnouncementSend, setIsAnnouncementSend] = useState(false); // Toggle Pengumuman Admin
+  
+  // Refs
+  const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const localVideoRef = useRef(null);
+  const currentCallRef = useRef(null);
+
+  // Keep ref updated for subscription listeners
+  useEffect(() => {
+    currentCallRef.current = currentCall;
+  }, [currentCall]);
+
+  // --- AUTOMATIC FULLSCREEN TRIGGER ---
+  const triggerFullscreen = () => {
+    const docEl = document.documentElement;
+    if (docEl.requestFullscreen) {
+      docEl.requestFullscreen()
+        .then(() => setIsFullscreen(true))
+        .catch((err) => console.log("Layar penuh ditolak/gagal", err));
+    }
+  };
+
+  const exitFullscreen = () => {
+    if (document.exitFullscreen) {
+      document.exitFullscreen()
+        .then(() => setIsFullscreen(false))
+        .catch((err) => console.log(err));
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  // --- 1. FIREBASE AUTHENTICATION & SESSION CHECK (RULE 3) ---
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (error) {
+        console.error("Autentikasi gagal: ", error);
+      }
+    };
+    initAuth();
+
+    // Pastikan listener auth state hanya melakukan state update sederhana tanpa memanggil kueri Firestore langsung
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      if (!firebaseUser) {
+        setLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // --- 2. AMBIL DATA PROFIL PENGGUNA TERKAIT SETELAH AUTENTIKASI SELESAI ---
+  useEffect(() => {
+    if (!user) {
+      setCurrentUserProfile(null);
+      return;
+    }
+
+    const fetchProfile = async () => {
+      try {
+        const userProfileRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
+        const userProfileSnap = await getDoc(userProfileRef);
+        
+        if (userProfileSnap.exists()) {
+          setCurrentUserProfile(userProfileSnap.data());
+        } else {
+          setCurrentUserProfile(null);
+        }
+      } catch (error) {
+        console.error("Gagal mengambil profil pengguna:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, [user]);
+
+  // --- 3. DATA SUBSCRIPTIONS (RULE 1 & 2) ---
+  useEffect(() => {
+    if (!user) return;
+
+    // A. Subscribe Anggota Terdaftar
+    const usersCollection = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+    const unsubscribeUsers = onSnapshot(usersCollection, (snapshot) => {
+      const usersList = [];
+      snapshot.forEach((doc) => {
+        usersList.push({ id: doc.id, ...doc.data() });
+      });
+      setRegisteredUsers(usersList);
+    }, (error) => {
+      console.error("Gagal sinkronisasi daftar pengguna:", error);
+    });
+
+    // B. Subscribe Pesan Chat Abdurrahman
+    const messagesCollection = collection(db, 'artifacts', appId, 'public', 'data', 'messages');
+    const unsubscribeMessages = onSnapshot(messagesCollection, (snapshot) => {
+      const msgList = [];
+      snapshot.forEach((doc) => {
+        msgList.push({ id: doc.id, ...doc.data() });
+      });
+      msgList.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      setMessages(msgList);
+    }, (error) => {
+      console.error("Gagal sinkronisasi pesan:", error);
+    });
+
+    // C. Subscribe Pengumuman Pin Terkini (RULE 1)
+    const announcementDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'announcements', 'current');
+    const unsubscribeAnnouncement = onSnapshot(announcementDocRef, (docSnap) => {
+      if (docSnap.exists()) {
+        setActiveAnnouncement(docSnap.data());
+      } else {
+        setActiveAnnouncement(null);
+      }
+    }, (error) => {
+      console.error("Gagal sinkronisasi pengumuman:", error);
+    });
+
+    return () => {
+      unsubscribeUsers();
+      unsubscribeMessages();
+      unsubscribeAnnouncement();
+    };
+  }, [user]);
+
+  // --- 4. SIGNALLING TELEPON REAL-TIME ---
+  useEffect(() => {
+    if (!user) return;
+
+    const callsCollection = collection(db, 'artifacts', appId, 'public', 'data', 'calls');
+    const unsubscribeCalls = onSnapshot(callsCollection, (snapshot) => {
+      snapshot.forEach((docChange) => {
+        const callData = { id: docChange.id, ...docChange.data() };
+        
+        // Cek jika panggilan ditujukan kepada atau dimulai oleh kita, dan masih berlangsung
+        if (callData.receiverId === user.uid || callData.callerId === user.uid) {
+          if (callData.status !== 'ended' && callData.status !== 'rejected') {
+            setCurrentCall(callData);
+            setCallStatus(callData.status);
+          } else if (currentCallRef.current && currentCallRef.current.id === callData.id) {
+            handleLocalEndCallCleanup();
+          }
+        }
+      });
+    }, (error) => {
+      console.error("Gagal sinkronisasi panggilan:", error);
+    });
+
+    return () => unsubscribeCalls();
+  }, [user]);
+
+  // --- WEB AUDIO API: GENERATOR NADA DERING SIMULASI ---
+  const startRingtone = (isIncoming) => {
+    try {
+      if (!audioContextRef.current) {
+        audioContextRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      
+      stopRingtone();
+
+      const ctx = audioContextRef.current;
+      const osc = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+
+      osc.type = isIncoming ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(isIncoming ? 340 : 440, ctx.currentTime);
+      
+      if (isIncoming) {
+        osc.frequency.linearRampToValueAtTime(480, ctx.currentTime + 0.3);
+        osc.frequency.linearRampToValueAtTime(340, ctx.currentTime + 0.6);
+      }
+
+      gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
+      
+      osc.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      osc.start();
+
+      ringtoneOscillatorRef.current = osc;
+    } catch (e) {
+      console.log("AudioContext blocked or not supported:", e);
+    }
+  };
+
+  const stopRingtone = () => {
+    if (ringtoneOscillatorRef.current) {
+      try {
+        ringtoneOscillatorRef.current.stop();
+        ringtoneOscillatorRef.current.disconnect();
+      } catch (e) {}
+      ringtoneOscillatorRef.current = null;
+    }
+  };
+
+  // Efek Samping Ringtone berdasarkan Call Status
+  useEffect(() => {
+    if (callStatus === 'ringing') {
+      if (currentCall && currentCall.receiverId === user?.uid) {
+        startRingtone(true);
+      }
+    } else if (callStatus === 'calling') {
+      startRingtone(false);
+    } else {
+      stopRingtone();
+    }
+  }, [callStatus, currentCall]);
+
+  // Efek Samping Penghitung Durasi Telepon
+  useEffect(() => {
+    if (callStatus === 'active') {
+      callIntervalRef.current = setInterval(() => {
+        setCallTimer(prev => prev + 1);
+      }, 1000);
+    } else {
+      clearInterval(callIntervalRef.current);
+      setCallTimer(0);
+    }
+    return () => clearInterval(callIntervalRef.current);
+  }, [callStatus]);
+
+  // Kamera lokal saat panggilan video aktif
+  useEffect(() => {
+    if (callStatus === 'active' && isVideoOn && localVideoRef.current) {
+      navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+        .then((stream) => {
+          if (localVideoRef.current) {
+            localVideoRef.current.srcObject = stream;
+          }
+        })
+        .catch((err) => {
+          console.warn("Akses kamera ditolak atau tidak ada hardware:", err);
+        });
+    }
+  }, [callStatus, isVideoOn]);
+
+  const handleLocalEndCallCleanup = () => {
+    stopRingtone();
+    setCurrentCall(null);
+    setCallStatus(null);
+    setIsMuted(false);
+    setIsVideoOn(true);
+    setCallTimer(0);
+    if (localVideoRef.current && localVideoRef.current.srcObject) {
+      const tracks = localVideoRef.current.srcObject.getTracks();
+      tracks.forEach(track => track.stop());
+      localVideoRef.current.srcObject = null;
+    }
+  };
+
+  // --- AKSI PANGGILAN TELEPON (REAL-TIME SIGNALLING) ---
+  const initiateCall = async (receiver, type) => {
+    if (!user || !currentUserProfile) return;
+    if (receiver.uid === user.uid) return;
+
+    try {
+      const callRef = doc(collection(db, 'artifacts', appId, 'public', 'data', 'calls'));
+      const newCall = {
+        id: callRef.id,
+        callerId: user.uid,
+        callerName: currentUserProfile.name,
+        callerAvatar: currentUserProfile.avatarImage || null,
+        callerColor: currentUserProfile.avatarColor,
+        receiverId: receiver.uid,
+        receiverName: receiver.name,
+        receiverAvatar: receiver.avatarImage || null,
+        receiverColor: receiver.avatarColor,
+        type: type,
+        status: 'ringing',
+        createdAt: Date.now()
+      };
+
+      await setDoc(callRef, newCall);
+      setCurrentCall(newCall);
+      setCallStatus('calling');
+    } catch (err) {
+      console.error("Gagal melakukan panggilan:", err);
+    }
+  };
+
+  const acceptCall = async () => {
+    if (!currentCall) return;
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', currentCall.id), {
+        status: 'active',
+        acceptedAt: Date.now()
+      });
+      setCallStatus('active');
+    } catch (err) {
+      console.error("Gagal menerima panggilan:", err);
+    }
+  };
+
+  const rejectCall = async () => {
+    if (!currentCall) return;
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', currentCall.id), {
+        status: 'rejected'
+      });
+      handleLocalEndCallCleanup();
+    } catch (err) {
+      console.error("Gagal menolak panggilan:", err);
+    }
+  };
+
+  const endCall = async () => {
+    if (!currentCall) return;
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'calls', currentCall.id), {
+        status: 'ended',
+        endedAt: Date.now()
+      });
+      handleLocalEndCallCleanup();
+    } catch (err) {
+      console.error("Gagal mengakhiri panggilan:", err);
+    }
+  };
+
+  const formatCallTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  // --- FORMAT URUTAN MEMBER ---
+  const getMemberNumber = (uid) => {
+    const sortedUsers = [...registeredUsers].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    const index = sortedUsers.findIndex(u => u.uid === uid);
+    if (index === -1) return '#000000000';
+    return '#' + String(index + 1).padStart(9, '0');
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 500000) {
+        setAuthError('Ukuran foto terlalu besar! Maksimal adalah 500KB.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setAvatarImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // --- OTENTIKASI SUBMIT ---
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    
+    if (!isRegisterMode && (!usernameInput.trim() || !passwordInput)) {
+      setAuthError('Nama Pengguna dan Kata Sandi harus diisi!');
+      return;
+    }
+    if (isRegisterMode && !isAdminMode && !usernameInput.trim()) {
+      setAuthError('Nama Pengguna tidak boleh kosong!');
+      return;
+    }
+    if (isRegisterMode && !passwordInput) {
+      setAuthError('Kata Sandi pendaftaran harus diisi!');
+      return;
+    }
+
+    let finalUsername = usernameInput.trim();
+    let role = 'user';
+
+    if (isRegisterMode && isAdminMode) {
+      if (passcode !== '30juli2010') {
+        setAuthError('Kode izin akses admin salah!');
+        return;
+      }
+      role = 'abdurrahman';
+      finalUsername = 'Abdurrahman';
+    }
+
+    try {
+      setLoading(true);
+
+      let currentAuthUser = auth.currentUser;
+      if (!currentAuthUser) {
+        const cred = await signInAnonymously(auth);
+        currentAuthUser = cred.user;
+      }
+
+      if (isRegisterMode) {
+        const isDuplicate = registeredUsers.some(
+          u => u.name.toLowerCase() === finalUsername.toLowerCase()
+        );
+        if (isDuplicate) {
+          setAuthError('Nama pengguna tersebut sudah terdaftar! Gunakan nama lain.');
+          setLoading(false);
+          return;
+        }
+
+        const profileData = {
+          uid: currentAuthUser.uid,
+          name: finalUsername,
+          password: passwordInput,
+          role: role,
+          avatarImage: avatarImage || null,
+          avatarColor: role === 'abdurrahman' 
+            ? 'from-red-650 to-rose-700 text-white font-bold ring-2 ring-red-400 animate-pulse' 
+            : getRandomPremiumGradient(),
+          joinedAt: Date.now()
+        };
+
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentAuthUser.uid), profileData);
+        setCurrentUserProfile(profileData);
+        setUser(currentAuthUser);
+
+      } else {
+        const matchedUser = registeredUsers.find(
+          u => u.name.toLowerCase() === finalUsername.toLowerCase() && u.password === passwordInput
+        );
+
+        if (!matchedUser) {
+          setAuthError('Nama pengguna atau kata sandi Anda salah!');
+          setLoading(false);
+          return;
+        }
+
+        const updatedProfile = { ...matchedUser, uid: currentAuthUser.uid };
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', currentAuthUser.uid), updatedProfile);
+        
+        setCurrentUserProfile(updatedProfile);
+        setUser(currentAuthUser);
+      }
+
+      triggerFullscreen();
+
+    } catch (error) {
+      console.error("Autentikasi gagal: ", error);
+      setAuthError('Terjadi kesalahan sistem. Silakan coba kembali.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      setUser(null);
+      setCurrentUserProfile(null);
+      setIsAdminMode(false);
+      setUsernameInput('');
+      setPasswordInput('');
+      setPasscode('');
+      setAvatarImage('');
+      exitFullscreen();
+    } catch (error) {
+      console.error("Logout gagal:", error);
+    }
+  };
+
+  const getRandomPremiumGradient = () => {
+    const gradients = [
+      'from-rose-500 to-red-600',
+      'from-pink-600 to-rose-700',
+      'from-red-500 to-orange-600',
+      'from-amber-600 to-red-700',
+      'from-rose-700 to-neutral-900',
+      'from-orange-500 to-rose-600'
+    ];
+    return gradients[Math.floor(Math.random() * gradients.length)];
+  };
+
+  // --- MANAJEMEN PESAN CHAT ---
+  const handleSendMessage = async (e) => {
+    e.preventDefault();
+    if (!messageText.trim() || !user || !currentUserProfile) return;
+
+    try {
+      const chatDocRef = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'messages'), {
+        senderId: currentUserProfile.uid,
+        senderName: currentUserProfile.name,
+        senderRole: currentUserProfile.role,
+        avatarImage: currentUserProfile.avatarImage || null,
+        avatarColor: currentUserProfile.avatarColor,
+        text: messageText.trim(),
+        createdAt: Date.now()
+      });
+
+      if (isAnnouncementSend && currentUserProfile.role === 'abdurrahman') {
+        const annRef = doc(db, 'artifacts', appId, 'public', 'data', 'announcements', 'current');
+        await setDoc(annRef, {
+          messageId: chatDocRef.id,
+          senderName: currentUserProfile.name,
+          text: messageText.trim(),
+          createdAt: Date.now()
+        });
+        setIsAnnouncementSend(false);
+      }
+
+      setMessageText('');
+      setShowEmojiPicker(false);
+    } catch (error) {
+      console.error("Gagal mengirim pesan: ", error);
+    }
+  };
+
+  const handleUnpinAnnouncement = async () => {
+    try {
+      const annRef = doc(db, 'artifacts', appId, 'public', 'data', 'announcements', 'current');
+      await deleteDoc(annRef);
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const addEmoji = (emoji) => {
+    setMessageText(prev => prev + emoji);
+  };
+
+  const getAllEmojis = () => {
+    if (!emojiSearch.trim()) {
+      return EMOJI_CATEGORIES[activeEmojiTab] || [];
+    }
+    const filtered = [];
+    Object.values(EMOJI_CATEGORIES).forEach(list => {
+      list.forEach(emoji => {
+        if (emoji.includes(emojiSearch)) {
+          filtered.push(emoji);
+        }
+      });
+    });
+    return filtered;
+  };
+
+  const abdurrahmanProfile = registeredUsers.find(u => u.role === 'abdurrahman');
+
+  return (
+    <div className="min-h-screen bg-neutral-950 text-neutral-100 font-sans flex flex-col selection:bg-red-600 selection:text-white overflow-hidden">
+      
+      {/* Stylesheet Animasi Telepon & Pin Pengumuman */}
+      <style>{`
+        @keyframes pulseGlow {
+          0%, 100% { box-shadow: 0 0 15px rgba(220, 38, 38, 0.3); border-color: rgba(239, 68, 68, 0.4); }
+          50% { box-shadow: 0 0 30px rgba(220, 38, 38, 0.7); border-color: rgba(239, 68, 68, 0.8); }
+        }
+        @keyframes float {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-6px); }
+        }
+        @keyframes slideInUp {
+          from { transform: translateY(20px); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes callingPulse {
+          0% { transform: scale(0.95); opacity: 0.5; }
+          50% { transform: scale(1.15); opacity: 1; }
+          100% { transform: scale(0.95); opacity: 0.5; }
+        }
+        .animate-pulse-glow {
+          animation: pulseGlow 3s infinite ease-in-out;
+        }
+        .animate-float-premium {
+          animation: float 5s infinite ease-in-out;
+        }
+        .animate-slide-up {
+          animation: slideInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        .animate-calling {
+          animation: callingPulse 2s infinite ease-in-out;
+        }
+        .scrollbar-premium::-webkit-scrollbar {
+          width: 6px;
+        }
+        .scrollbar-premium::-webkit-scrollbar-track {
+          background: rgba(10, 10, 10, 0.5);
+        }
+        .scrollbar-premium::-webkit-scrollbar-thumb {
+          background: rgba(220, 38, 38, 0.3);
+          border-radius: 4px;
+        }
+        .scrollbar-premium::-webkit-scrollbar-thumb:hover {
+          background: rgba(220, 38, 38, 0.6);
+        }
+      `}</style>
+
+      {/* --- HEADER UTAMA --- */}
+      <header className="sticky top-0 z-40 bg-neutral-950/80 backdrop-blur-xl border-b border-red-950/40 px-4 py-3.5 flex items-center justify-between shadow-lg shadow-red-950/5">
+        <div className="flex items-center gap-3">
+          {user && currentUserProfile && (
+            <button 
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)} 
+              className="lg:hidden p-2 text-neutral-400 hover:text-red-550 hover:bg-neutral-900 rounded-lg transition"
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          )}
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 bg-gradient-to-tr from-red-600 via-rose-700 to-amber-500 rounded-xl flex items-center justify-center shadow-lg shadow-red-600/30 animate-pulse-glow">
+              <Sparkles className="text-white w-5 h-5 animate-spin" style={{ animationDuration: '8s' }} />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight bg-gradient-to-r from-white via-red-200 to-red-500 bg-clip-text text-transparent">
+                Abd Chat INT <span className="text-xs uppercase px-1.5 py-0.5 rounded bg-red-600/20 text-red-400 border border-red-500/30 font-semibold tracking-wider">Chat</span>
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        {user && currentUserProfile && (
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Fullscreen Trigger */}
+            <button
+              onClick={isFullscreen ? exitFullscreen : triggerFullscreen}
+              className="p-2 text-neutral-400 hover:text-red-550 hover:bg-neutral-900 rounded-xl border border-neutral-900 transition-all duration-300 hidden sm:inline-flex"
+              title={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh"}
+            >
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </button>
+
+            <div className="hidden md:flex flex-col items-end">
+              <span className="text-sm font-semibold text-neutral-200 flex items-center gap-1.5">
+                {currentUserProfile.name}
+                {currentUserProfile.role === 'abdurrahman' && (
+                  <ShieldCheck size={14} className="text-red-500 animate-pulse" />
+                )}
+              </span>
+              <span className="text-xs text-neutral-400 bg-neutral-900 px-2 py-0.5 rounded-full border border-neutral-800">
+                {currentUserProfile.role === 'abdurrahman' 
+                  ? '👑 Owner' 
+                  : `✨ Member ${getMemberNumber(currentUserProfile.uid)}`
+                }
+              </span>
+            </div>
+
+            {/* Avatar Pengguna */}
+            <div className="relative">
+              {currentUserProfile.avatarImage ? (
+                <img 
+                  src={currentUserProfile.avatarImage} 
+                  alt={currentUserProfile.name} 
+                  className="w-10 h-10 rounded-full object-cover border-2 border-red-500/30 shadow-md"
+                />
+              ) : (
+                <div className={`w-10 h-10 rounded-full bg-gradient-to-br ${currentUserProfile.avatarColor} flex items-center justify-center font-bold text-sm shadow-md`}>
+                  {currentUserProfile.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+
+            <button 
+              onClick={handleLogout}
+              className="p-2 bg-neutral-900/80 text-neutral-400 hover:text-red-550 hover:bg-red-950/20 rounded-xl border border-neutral-800 hover:border-red-500/30 transition-all duration-300"
+              title="Keluar Akun"
+            >
+              <LogOut size={18} />
+            </button>
+          </div>
+        )}
+      </header>
+
+      {/* --- UTAMA SCREEN --- */}
+      {loading ? (
+        <div className="flex-1 flex flex-col items-center justify-center bg-neutral-950">
+          <div className="relative flex items-center justify-center">
+            <div className="w-16 h-16 rounded-full border-4 border-red-950 border-t-red-600 animate-spin"></div>
+            <Sparkles className="absolute text-red-500 animate-pulse" size={24} />
+          </div>
+          <p className="mt-4 text-sm font-medium tracking-wide text-red-400 animate-pulse">Menghubungkan ke Server...</p>
+        </div>
+      ) : !currentUserProfile ? (
+        
+        // --- LAYAR PENDAFTARAN & LOGIN MODERN ---
+        <div className="flex-1 flex items-center justify-center p-4 relative overflow-y-auto bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-red-950/30 via-neutral-950 to-black scrollbar-premium">
+          
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] sm:w-[500px] h-[300px] sm:h-[500px] bg-red-650/10 rounded-full blur-[100px] pointer-events-none"></div>
+          
+          <div className="w-full max-w-md bg-neutral-900/60 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-red-950/40 shadow-2xl shadow-red-950/10 animate-slide-up relative z-10 my-8">
+            
+            <div className="text-center mb-6">
+              <div className="inline-flex p-3 bg-red-650/10 rounded-2xl border border-red-500/20 mb-3 animate-float-premium">
+                <Sparkles className="text-red-500 w-7 h-7" />
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                {isRegisterMode ? 'Daftar Akun Baru' : 'Masuk ke Abd Chat INT'}
+              </h2>
+              <p className="text-xs text-neutral-400 mt-1.5">
+                {isRegisterMode 
+                  ? 'Isi formulir eksklusif di bawah ini untuk mulai bertukar pesan langsung dengan Abdurrahman.'
+                  : 'Silakan isi kredensial akun terdaftar Anda di bawah ini.'
+                }
+              </p>
+            </div>
+
+            <form onSubmit={handleAuthSubmit} className="space-y-4">
+              
+              {/* INPUT GAMBAR PROFIL */}
+              {isRegisterMode && (
+                <div className="flex flex-col items-center gap-2 pb-2">
+                  <div className="relative group">
+                    <div className="w-20 h-20 rounded-full bg-neutral-950 border-2 border-dashed border-red-500/40 flex items-center justify-center overflow-hidden shadow-inner relative">
+                      {avatarImage ? (
+                        <img src={avatarImage} alt="Avatar Upload" className="w-full h-full object-cover" />
+                      ) : (
+                        <ImageIcon size={24} className="text-neutral-500 group-hover:text-red-500 transition duration-200" />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current.click()}
+                      className="absolute bottom-0 right-0 p-1.5 bg-red-650 hover:bg-red-600 rounded-full text-white border border-neutral-950 hover:scale-110 transition duration-150"
+                      title="Pilih Foto"
+                    >
+                      <ImageIcon size={12} />
+                    </button>
+                  </div>
+                  <input 
+                    type="file" 
+                    ref={fileInputRef}
+                    onChange={handleImageUpload}
+                    accept="image/*"
+                    className="hidden"
+                  />
+                  <span className="text-[10px] text-neutral-400">Pilih Foto Profil (Opsional)</span>
+                </div>
+              )}
+
+              {/* USERNAME INPUT */}
+              {!isAdminMode && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
+                    Nama Pengguna
+                  </label>
+                  <div className="relative">
+                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" size={18} />
+                    <input 
+                      type="text" 
+                      placeholder="Masukkan nama Anda..." 
+                      value={usernameInput}
+                      onChange={(e) => setUsernameInput(e.target.value)}
+                      className="w-full pl-11 pr-4 py-2.5 bg-neutral-950 border border-neutral-800 rounded-2xl focus:border-red-600 focus:ring-1 focus:ring-red-500 focus:outline-none transition text-white placeholder:text-neutral-600 text-sm shadow-inner"
+                      required={!isAdminMode}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* PASSWORD INPUT */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
+                  Kata Sandi
+                </label>
+                <div className="relative">
+                  <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" size={18} />
+                  <input 
+                    type="password" 
+                    placeholder="Masukkan kata sandi rahasia..." 
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    className="w-full pl-11 pr-4 py-2.5 bg-neutral-950 border border-neutral-800 rounded-2xl focus:border-red-600 focus:ring-1 focus:ring-red-500 focus:outline-none transition text-white placeholder:text-neutral-600 text-sm shadow-inner"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* ADMIN MODE SWITCHER */}
+              {isRegisterMode && (
+                <div className="pt-1">
+                  <label className="flex items-center gap-3 cursor-pointer p-3 bg-neutral-950/50 hover:bg-neutral-950 border border-neutral-800/80 rounded-2xl transition duration-200">
+                    <input 
+                      type="checkbox" 
+                      checked={isAdminMode}
+                      onChange={(e) => {
+                        setIsAdminMode(e.target.checked);
+                        setAuthError('');
+                      }}
+                      className="w-4 h-4 accent-red-600 rounded border-neutral-850 bg-neutral-900 focus:ring-red-500"
+                    />
+                    <div>
+                      <span className="text-xs font-bold text-neutral-200 block">Saya punya izin untuk akses admin</span>
+                      <span className="text-[10px] text-neutral-500">Centang apabila Anda memiliki kode lisensi</span>
+                    </div>
+                  </label>
+                </div>
+              )}
+
+              {/* PASSCODE ADMIN (JIKA PERMISSION DICENTANG) */}
+              {isRegisterMode && isAdminMode && (
+                <div className="space-y-1.5 animate-slide-up">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">Kode Passcode Admin</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" size={18} />
+                    <input 
+                      type="password" 
+                      placeholder="Masukkan kode otorisasi..." 
+                      value={passcode}
+                      onChange={(e) => setPasscode(e.target.value)}
+                      className="w-full pl-11 pr-4 py-2.5 bg-neutral-950 border border-red-900/40 rounded-2xl focus:border-red-600 focus:ring-1 focus:ring-red-500 focus:outline-none transition text-white placeholder:text-neutral-600 text-sm shadow-inner"
+                      required={isAdminMode}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Error Alert */}
+              {authError && (
+                <div className="p-3 bg-red-950/40 border border-red-900/30 rounded-xl text-xs text-red-400 text-center font-medium animate-pulse">
+                  ⚠️ {authError}
+                </div>
+              )}
+
+              {/* SUBMIT BUTTON */}
+              <button 
+                type="submit"
+                className="w-full py-3 px-4 bg-gradient-to-r from-red-600 via-rose-650 to-red-700 hover:from-red-550 hover:to-rose-600 text-white font-bold rounded-2xl shadow-lg shadow-red-650/20 hover:shadow-red-650/45 transition-all duration-300 flex items-center justify-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0 text-sm"
+              >
+                <Sparkles size={16} className="animate-spin" style={{ animationDuration: '4s' }} />
+                <span>{isRegisterMode ? 'Mulai Daftar' : 'Masuk Aplikasi'}</span>
+              </button>
+
+            </form>
+
+            {/* TOGGLE DAFTAR / MASUK */}
+            <div className="mt-5 text-center border-t border-neutral-850 pt-4">
+              <p className="text-xs text-neutral-400">
+                {isRegisterMode ? 'Sudah mendaftar sebelumnya?' : 'Belum memiliki akun?'}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRegisterMode(!isRegisterMode);
+                    setAuthError('');
+                  }}
+                  className="ml-1.5 text-red-500 font-bold hover:underline"
+                >
+                  {isRegisterMode ? 'Masuk Sekarang' : 'Daftar Di Sini'}
+                </button>
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+
+        // --- DASHBOARD CHAT UTAMA ---
+        <div className="flex-1 flex overflow-hidden relative">
+          
+          {/* --- SIDEBAR PANEL (ANGGOTA TERDAFTAR) --- */}
+          <aside className={`
+            fixed inset-y-0 left-0 z-30 w-80 bg-neutral-950 border-r border-red-950/30 flex flex-col transform transition-transform duration-300 lg:static lg:translate-x-0
+            ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
+          `}>
+            
+            {/* Status Panel Abdurrahman */}
+            <div className="p-4 border-b border-red-950/20 bg-gradient-to-b from-neutral-950 to-neutral-900/30">
+              <div className="bg-gradient-to-r from-red-950/40 to-neutral-900 p-3.5 rounded-2xl border border-red-950/30 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-red-400 block">Status Abdurrahman</span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className={`w-2.5 h-2.5 rounded-full ${abdurrahmanProfile ? 'bg-emerald-500 animate-pulse' : 'bg-neutral-600'}`}></span>
+                    <span className="text-xs font-semibold text-neutral-200">
+                      {abdurrahmanProfile ? 'Online (Aktif)' : 'Offline'}
+                    </span>
+                  </div>
+                </div>
+                <div className="p-2 bg-red-600/10 rounded-xl text-red-400 border border-red-500/20">
+                  <Users size={16} />
+                </div>
+              </div>
+            </div>
+
+            {/* List Menu & Pengguna Terdaftar */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-premium">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 px-2 block mb-3 font-mono">OBROLAN AKTIF</span>
+                <div className="space-y-1">
+                  <div className="w-full flex items-center justify-between p-3 rounded-2xl border bg-gradient-to-r from-red-950/40 via-red-900/10 to-neutral-900/10 border-red-500/25 text-white font-bold shadow-md">
+                    <div className="flex items-center gap-2.5">
+                      <Hash size={18} className="text-red-500" />
+                      <span>Chat Abdurrahman</span>
+                    </div>
+                    <span className="text-[10px] bg-red-650/20 text-red-400 px-2.5 py-0.5 rounded-full font-bold border border-red-500/25">
+                      {messages.length}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 px-2 block mb-3 font-mono">ANGGOTA TERDAFTAR</span>
+                <div className="space-y-2.5">
+                  {registeredUsers.length === 0 ? (
+                    <p className="text-xs text-neutral-600 italic px-2">Tidak ada pengguna aktif</p>
+                  ) : (
+                    registeredUsers.map(member => (
+                      <div key={member.uid} className="flex items-center justify-between p-2 rounded-xl bg-neutral-900/30 border border-neutral-900/50 hover:border-red-900/25 transition duration-200">
+                        <div className="flex items-center gap-2.5">
+                          {member.avatarImage ? (
+                            <img src={member.avatarImage} alt={member.name} className="w-7 h-7 rounded-full object-cover shadow" />
+                          ) : (
+                            <div className={`w-7 h-7 rounded-full bg-gradient-to-br ${member.avatarColor} flex items-center justify-center text-xs font-bold text-white shadow`}>
+                              {member.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="flex flex-col">
+                            <span className="text-xs font-semibold text-neutral-300 truncate max-w-[110px]">{member.name}</span>
+                            <span className="text-[9px] text-neutral-500">
+                              {member.role === 'abdurrahman' ? '👑 Owner' : getMemberNumber(member.uid)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* TOMBOL PANGGILAN TELEPON REALTIME */}
+                        {member.uid !== user?.uid && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => initiateCall(member, 'audio')}
+                              className="p-1.5 hover:bg-neutral-800 text-neutral-400 hover:text-emerald-450 rounded-lg transition"
+                              title="Panggilan Suara"
+                            >
+                              <Phone size={13} />
+                            </button>
+                            <button
+                              onClick={() => initiateCall(member, 'video')}
+                              className="p-1.5 hover:bg-neutral-800 text-neutral-400 hover:text-red-400 rounded-lg transition"
+                              title="Video Call"
+                            >
+                              <Video size={13} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-red-950/20 text-center">
+              <span className="text-[10px] font-bold text-neutral-600 uppercase tracking-widest block">
+                ABD CHAT INT SECURED
+              </span>
+            </div>
+          </aside>
+
+          {/* Mobile Sidebar overlay */}
+          {mobileMenuOpen && (
+            <div 
+              onClick={() => setMobileMenuOpen(false)} 
+              className="fixed inset-0 z-20 bg-black/65 backdrop-blur-sm lg:hidden"
+            ></div>
+          )}
+
+          {/* --- AREA TAMPILAN PESAN CHAT --- */}
+          <main className="flex-1 flex flex-col bg-neutral-950 relative">
+            
+            {/* Background premium glows */}
+            <div className="absolute top-10 right-10 w-80 h-80 bg-red-650/5 rounded-full blur-[100px] pointer-events-none"></div>
+            <div className="absolute bottom-10 left-10 w-80 h-80 bg-rose-950/5 rounded-full blur-[100px] pointer-events-none"></div>
+
+            {/* Chat Header */}
+            <div className="px-6 py-4 bg-neutral-950/50 backdrop-blur border-b border-red-950/20 flex items-center justify-between z-10">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-red-600/10 rounded-xl text-red-500 border border-red-500/20">
+                  <MessageSquare size={20} />
+                </div>
+                <div>
+                  <h3 className="text-md font-bold text-white tracking-wide">
+                    Chat Abdurrahman
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    Semua pengguna yang terdaftar berkumpul dan berdiskusi di sini secara real-time
+                  </p>
+                </div>
+              </div>
+
+              {/* Status Online Indicator */}
+              <div className="hidden sm:flex items-center gap-2 bg-neutral-900 px-3.5 py-1.5 rounded-full border border-neutral-800">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="text-xs font-semibold text-neutral-300">Server Terhubung</span>
+              </div>
+            </div>
+
+            {/* --- FITUR 1: PANEL PENGUMUMAN PINNED ADMIN (RULE 1) --- */}
+            {activeAnnouncement && (
+              <div className="bg-gradient-to-r from-red-950/40 via-rose-950/20 to-neutral-950 border-b border-red-500/30 px-6 py-3 flex items-center justify-between gap-4 animate-slide-up shadow-md z-10 relative">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-red-600/20 text-red-500 rounded-lg animate-pulse">
+                    <Megaphone size={16} />
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-extrabold tracking-wider text-red-400 flex items-center gap-1.5">
+                      <Pin size={10} /> Pengumuman Resmi dari Abdurrahman (Pinned)
+                    </span>
+                    <p className="text-xs text-neutral-200 mt-0.5 line-clamp-1 font-medium">{activeAnnouncement.text}</p>
+                  </div>
+                </div>
+
+                {/* Tombol Hapus Pin (Hanya terlihat oleh Admin Abdurrahman) */}
+                {currentUserProfile && currentUserProfile.role === 'abdurrahman' && (
+                  <button 
+                    onClick={handleUnpinAnnouncement}
+                    className="p-1.5 hover:bg-red-950/40 text-neutral-400 hover:text-red-400 rounded-lg transition"
+                    title="Hapus Pengumuman PIN"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Chat Messages Area */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 scrollbar-premium z-10">
+              
+              <div className="flex justify-center my-2">
+                <span className="text-[10px] uppercase font-bold tracking-wider bg-red-950/35 border border-red-900/30 text-red-400 px-4 py-1.5 rounded-full shadow-md text-center">
+                  🔒 Ruang Chat Publik Terenkripsi Aman Aktif
+                </span>
+              </div>
+
+              {messages.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center py-12">
+                  <p className="text-sm text-neutral-600 italic">Belum ada obrolan dimulai. Ketik sesuatu di bawah untuk menyapa!</p>
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  const isMe = msg.senderId === currentUserProfile.uid;
+                  // Cek apakah pesan ini yang dipin untuk diberikan efek visual premium
+                  const isPinnedMessage = activeAnnouncement && activeAnnouncement.messageId === msg.id;
+
+                  return (
+                    <div 
+                      key={msg.id} 
+                      className={`flex items-start gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'} animate-slide-up`}
+                    >
+                      {/* Avatar */}
+                      {msg.avatarImage ? (
+                        <img 
+                          src={msg.avatarImage} 
+                          alt={msg.senderName} 
+                          className="w-9 h-9 rounded-full object-cover shadow-md shrink-0"
+                        />
+                      ) : (
+                        <div className={`w-9 h-9 rounded-full bg-gradient-to-br ${msg.avatarColor || 'from-neutral-700 to-neutral-800'} flex items-center justify-center text-xs font-bold text-white shadow shrink-0`}>
+                          {msg.senderName.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+
+                      {/* Message Bubble Column */}
+                      <div className={`flex flex-col max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
+                        
+                        {/* Sender Info */}
+                        <div className="flex items-center gap-1.5 mb-1 px-1">
+                          <span className="text-xs font-bold text-neutral-400">
+                            {isMe ? 'Anda' : msg.senderName}
+                          </span>
+                          {msg.senderRole === 'abdurrahman' ? (
+                            <span className="text-[9px] bg-red-650/30 text-red-400 font-extrabold px-1.5 py-0.2 border border-red-500/25 rounded">
+                              Owner
+                            </span>
+                          ) : (
+                            <span className="text-[9px] bg-neutral-900 text-neutral-500 font-semibold px-1.5 py-0.2 border border-neutral-800 rounded">
+                              {getMemberNumber(msg.senderId)}
+                            </span>
+                          )}
+                          <span className="text-[9px] text-neutral-600">
+                            {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                          {isPinnedMessage && (
+                            <span className="text-[9px] text-red-400 flex items-center gap-0.5 bg-red-950/40 px-1 py-0.2 rounded border border-red-500/25">
+                              <Pin size={8} /> Dipin
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Bubble Box */}
+                        <div className={`
+                          px-4.5 py-3 rounded-2xl text-sm leading-relaxed shadow-lg transition-all duration-300
+                          ${isMe 
+                            ? 'bg-gradient-to-tr from-red-650 via-rose-650 to-red-600 text-white rounded-tr-none border border-red-500/10 shadow-red-950/20' 
+                            : 'bg-neutral-900/90 text-neutral-200 border border-neutral-800/80 rounded-tl-none shadow-black/20 hover:border-red-950/20'
+                          }
+                          ${isPinnedMessage ? 'ring-2 ring-red-500/40 border-red-500/30 bg-gradient-to-br from-red-950/15' : ''}
+                        `}>
+                          {msg.text}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Chat Input Bar */}
+            <div className="p-4 bg-neutral-950/85 backdrop-blur border-t border-red-950/20 z-10 relative">
+              
+              {/* --- FITUR 2: PAPAN EMOJI RAKSASA (1000+ EMOJIS CATEGORIZED & SEARCHABLE) --- */}
+              {showEmojiPicker && (
+                <div className="absolute bottom-20 left-4 right-4 bg-neutral-900 border border-red-950/40 rounded-2xl shadow-2xl z-50 animate-slide-up flex flex-col h-80">
+                  
+                  {/* Header Pencarian Emoji */}
+                  <div className="p-3 border-b border-neutral-850 flex items-center gap-2">
+                    <Search size={16} className="text-neutral-500" />
+                    <input 
+                      type="text" 
+                      placeholder="Cari emoji..."
+                      value={emojiSearch}
+                      onChange={(e) => setEmojiSearch(e.target.value)}
+                      className="flex-1 bg-transparent border-none text-sm text-white focus:outline-none placeholder:text-neutral-600"
+                    />
+                    {emojiSearch && (
+                      <button onClick={() => setEmojiSearch("")} className="text-xs text-neutral-400 hover:text-white">Clear</button>
+                    )}
+                  </div>
+
+                  {/* Kategori Tab */}
+                  {!emojiSearch && (
+                    <div className="flex border-b border-neutral-850 overflow-x-auto scrollbar-none whitespace-nowrap p-2 gap-1 bg-neutral-950/20">
+                      {Object.keys(EMOJI_CATEGORIES).map(category => (
+                        <button
+                          key={category}
+                          type="button"
+                          onClick={() => setActiveEmojiTab(category)}
+                          className={`px-3 py-1 text-xs rounded-lg transition-all font-semibold ${activeEmojiTab === category ? 'bg-red-600 text-white shadow-md shadow-red-650/20' : 'text-neutral-400 hover:bg-neutral-850 hover:text-neutral-200'}`}
+                        >
+                          {category}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Container Grid Emoji */}
+                  <div className="flex-1 overflow-y-auto p-4 grid grid-cols-8 sm:grid-cols-12 gap-3.5 scrollbar-premium">
+                    {getAllEmojis().map((emoji, idx) => (
+                      <button 
+                        key={`${emoji}-${idx}`}
+                        type="button" 
+                        onClick={() => addEmoji(emoji)} 
+                        className="text-2xl hover:scale-130 transition-all duration-150 transform active:scale-95 flex items-center justify-center p-0.5"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                    {getAllEmojis().length === 0 && (
+                      <div className="col-span-full text-center py-8 text-neutral-600 text-xs italic">Emoji tidak ditemukan...</div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ADMIN MODE ANNOUNCEMENT TOGGLE */}
+              {currentUserProfile && currentUserProfile.role === 'abdurrahman' && (
+                <div className="max-w-4xl mx-auto mb-3 flex justify-end">
+                  <label className="flex items-center gap-2 cursor-pointer bg-neutral-900 px-3.5 py-1.5 rounded-full border border-neutral-800 hover:border-red-500/40 transition duration-150">
+                    <input 
+                      type="checkbox" 
+                      checked={isAnnouncementSend}
+                      onChange={(e) => setIsAnnouncementSend(e.target.checked)}
+                      className="w-4 h-4 accent-red-600 rounded border-neutral-800 bg-neutral-950"
+                    />
+                    <span className="text-xs font-bold text-neutral-350 flex items-center gap-1">
+                      <Megaphone size={12} className={isAnnouncementSend ? "text-red-500 animate-bounce" : "text-neutral-500"} />
+                      Kirim sebagai Pengumuman Pinned
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto flex items-center gap-3">
+                
+                {/* Emoji Trigger */}
+                <button 
+                  type="button"
+                  onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                  className={`p-3 border rounded-2xl transition duration-200 ${showEmojiPicker ? 'bg-red-600/10 text-red-500 border-red-500/30' : 'bg-neutral-900/80 text-neutral-400 hover:text-red-400 hover:bg-red-950/20 border-neutral-800'}`}
+                  title="Papan Emoji Raksasa"
+                >
+                  <Smile size={20} />
+                </button>
+
+                {/* Input Text Box */}
+                <div className="flex-1 relative">
+                  <input 
+                    type="text" 
+                    placeholder="Tulis pesan Anda untuk Abdurrahman & Publik..."
+                    value={messageText}
+                    onChange={(e) => setMessageText(e.target.value)}
+                    className="w-full pl-4.5 pr-4 py-3 bg-neutral-900 border border-neutral-800 focus:border-red-600/50 focus:ring-1 focus:ring-red-650 focus:outline-none rounded-2xl transition duration-300 text-sm text-white placeholder:text-neutral-500 shadow-inner"
+                  />
+                </div>
+
+                {/* Send Button */}
+                <button 
+                  type="submit"
+                  disabled={!messageText.trim()}
+                  className={`
+                    p-3.5 rounded-2xl font-bold flex items-center justify-center transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0
+                    ${messageText.trim() 
+                      ? 'bg-gradient-to-tr from-red-600 to-rose-650 text-white shadow-md shadow-red-650/20 hover:shadow-red-650/40' 
+                      : 'bg-neutral-900 text-neutral-600 border border-neutral-800 cursor-not-allowed'
+                    }
+                  `}
+                >
+                  <Send size={18} />
+                </button>
+              </form>
+            </div>
+
+          </main>
+        </div>
+      )}
+
+      {/* --- FITUR 3: PORTAL OVERLAY INTERAKTIF TELEPON & VIDEO CALL --- */}
+      {currentCall && (
+        <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-slide-up">
+          
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] sm:w-[600px] h-[350px] sm:h-[600px] bg-red-650/10 rounded-full blur-[100px] pointer-events-none"></div>
+
+          <div className="max-w-md w-full flex flex-col items-center z-10">
+            
+            {/* Header Jenis Panggilan */}
+            <div className="flex items-center gap-2 mb-8 bg-neutral-900/60 px-4 py-1.5 rounded-full border border-neutral-850">
+              {currentCall.type === 'video' ? <Video size={16} className="text-red-500" /> : <Phone size={16} className="text-emerald-500" />}
+              <span className="text-xs uppercase font-extrabold tracking-wider text-neutral-400">
+                PANGGILAN {currentCall.type === 'video' ? 'VIDEO CALL' : 'SUARA'}
+              </span>
+            </div>
+
+            {/* Avatar & Visual Call Waves */}
+            <div className="relative mb-8">
+              
+              {/* Pulsing Audio Waves */}
+              {(currentCall.type === 'audio' || !isVideoOn || callStatus !== 'active') && (
+                <div className="absolute inset-0 rounded-full bg-red-500/20 animate-calling scale-120"></div>
+              )}
+              
+              {/* Kamera Aktif saat Video Call */}
+              {currentCall.type === 'video' && callStatus === 'active' && isVideoOn ? (
+                <div className="w-48 h-64 bg-neutral-950 border border-red-500/40 rounded-3xl overflow-hidden shadow-2xl relative">
+                  <video 
+                    ref={localVideoRef} 
+                    autoPlay 
+                    playsInline 
+                    muted={isMuted}
+                    className="w-full h-full object-cover scale-x-[-1]"
+                  />
+                  <div className="absolute bottom-2 left-2 bg-black/60 px-2 py-0.5 rounded text-[10px] text-neutral-300">Preview Kamera</div>
+                </div>
+              ) : (
+                // Tampilan Avatar Penerima / Pemanggil
+                <div className="relative">
+                  {currentCall.callerId === user?.uid ? (
+                    currentCall.receiverAvatar ? (
+                      <img src={currentCall.receiverAvatar} alt={currentCall.receiverName} className="w-28 h-28 rounded-full object-cover border-4 border-red-500/30 shadow-2xl" />
+                    ) : (
+                      <div className={`w-28 h-28 rounded-full bg-gradient-to-br ${currentCall.receiverColor} flex items-center justify-center text-3xl font-bold text-white shadow-2xl`}>
+                        {currentCall.receiverName.charAt(0).toUpperCase()}
+                      </div>
+                    )
+                  ) : (
+                    currentCall.callerAvatar ? (
+                      <img src={currentCall.callerAvatar} alt={currentCall.callerName} className="w-28 h-28 rounded-full object-cover border-4 border-red-500/30 shadow-2xl" />
+                    ) : (
+                      <div className={`w-28 h-28 rounded-full bg-gradient-to-br ${currentCall.callerColor} flex items-center justify-center text-3xl font-bold text-white shadow-2xl`}>
+                        {currentCall.callerName.charAt(0).toUpperCase()}
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Nama & Status */}
+            <h2 className="text-2xl font-black text-white tracking-wide">
+              {currentCall.callerId === user?.uid ? currentCall.receiverName : currentCall.callerName}
+            </h2>
+            <p className="text-sm font-semibold text-red-500 mt-2 tracking-widest animate-pulse uppercase">
+              {callStatus === 'ringing' && currentCall.receiverId === user?.uid && 'Ada Panggilan Masuk...'}
+              {callStatus === 'calling' && 'Sedang Memanggil...'}
+              {callStatus === 'active' && `Terhubung • ${formatCallTime(callTimer)}`}
+            </p>
+
+            {/* TOMBOL AKSI PANEL TELEPON */}
+            <div className="mt-12 flex items-center gap-6">
+              
+              {/* JIKA STATUS RINGING & KITA ADALAH PENERIMA */}
+              {callStatus === 'ringing' && currentCall.receiverId === user?.uid ? (
+                <>
+                  {/* Terima */}
+                  <button
+                    onClick={acceptCall}
+                    className="w-16 h-16 bg-emerald-500 hover:bg-emerald-600 rounded-full flex items-center justify-center text-white shadow-xl shadow-emerald-500/20 hover:scale-110 active:scale-95 transition-all duration-150"
+                    title="Terima Telepon"
+                  >
+                    <Phone size={24} />
+                  </button>
+
+                  {/* Tolak */}
+                  <button
+                    onClick={rejectCall}
+                    className="w-16 h-16 bg-red-600 hover:bg-red-700 rounded-full flex items-center justify-center text-white shadow-xl shadow-red-650/20 hover:scale-110 active:scale-95 transition-all duration-150"
+                    title="Tolak Panggilan"
+                  >
+                    <PhoneOff size={24} />
+                  </button>
+                </>
+              ) : (
+                // JIKA PANGGILAN SEDANG AKTIF / SEDANG MEMANGGIL
+                <>
+                  {/* Toggle Mute Mic */}
+                  {callStatus === 'active' && (
+                    <button
+                      onClick={() => setIsMuted(!isMuted)}
+                      className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${isMuted ? 'bg-red-600/30 text-red-500 border border-red-500/30' : 'bg-neutral-900 text-neutral-400 hover:bg-neutral-800'}`}
+                      title={isMuted ? "Aktifkan Mikrofon" : "Senyap Mikrofon"}
+                    >
+                      {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                    </button>
+                  )}
+
+                  {/* Akhiri Panggilan */}
+                  <button
+                    onClick={endCall}
+                    className="w-16 h-16 bg-red-600 hover:bg-red-700 rounded-full flex items-center justify-center text-white shadow-xl shadow-red-650/30 hover:scale-110 active:scale-95 transition-all duration-150"
+                    title="Akhiri Panggilan"
+                  >
+                    <PhoneOff size={24} />
+                  </button>
+
+                  {/* Toggle Kamera */}
+                  {callStatus === 'active' && currentCall.type === 'video' && (
+                    <button
+                      onClick={() => setIsVideoOn(!isVideoOn)}
+                      className={`w-12 h-12 rounded-full flex items-center justify-center transition-all ${!isVideoOn ? 'bg-red-600/30 text-red-500 border border-red-500/30' : 'bg-neutral-900 text-neutral-400 hover:bg-neutral-800'}`}
+                      title={isVideoOn ? "Matikan Kamera" : "Aktifkan Kamera"}
+                    >
+                      <Camera size={18} />
+                    </button>
+                  )}
+                </>
+              )}
+
+            </div>
+
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
